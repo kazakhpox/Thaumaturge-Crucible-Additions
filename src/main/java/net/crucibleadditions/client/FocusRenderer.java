@@ -5,8 +5,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
 import net.crucibleadditions.CrucibleAdditions;
-import net.crucibleadditions.PoleBlock;
-import net.crucibleadditions.PoleBlockEntity;
+import net.crucibleadditions.FocusBlock;
+import net.crucibleadditions.FocusBlockEntity;
 import net.crucibleadditions.Primal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -26,22 +26,22 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The crystal turning slowly in its socket, the charge bar beside it, and, for the red pole, the Victus soup in the crucible.
- * Drawn in the pole's own frame with the crucible to the north (-Z), as the block model is.
+ * The crystal turning slowly in its socket, the charge bar beside it, and, for the anode focus, the Victus soup in the crucible.
+ * Drawn in the focus's own frame with the crucible to the north (-Z), as the block model is.
  */
-public final class PoleRenderer implements BlockEntityRenderer<PoleBlockEntity> {
+public final class FocusRenderer implements BlockEntityRenderer<FocusBlockEntity> {
     private static final ResourceLocation WHITE = CrucibleAdditions.id("textures/misc/white.png");
     private static final ResourceLocation WATER = ResourceLocation.withDefaultNamespace("block/water_still");
     private static final int SOUP_COLOR = 0xC4512E;
     private static final float PX = 1.0F / 16.0F;
 
-    public PoleRenderer(BlockEntityRendererProvider.Context context) {
+    public FocusRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     @Override
-    public void render(PoleBlockEntity pole, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        Direction facing = pole.getBlockState().getValue(PoleBlock.FACING);
-        if (pole.isRed() && pole.soup() > 0) {
+    public void render(FocusBlockEntity pole, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        Direction facing = pole.getBlockState().getValue(FocusBlock.FACING);
+        if (pole.isAnode() && pole.soup() > 0) {
             soup(pole, facing, pose, buffers);
         }
         pose.pushPose();
@@ -62,7 +62,7 @@ public final class PoleRenderer implements BlockEntityRenderer<PoleBlockEntity> 
         pose.popPose();
     }
 
-    private static void chargeBar(PoleBlockEntity pole, Primal primal, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void chargeBar(FocusBlockEntity pole, Primal primal, PoseStack pose, MultiBufferSource buffers, int light) {
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
         float x0 = 11.4F * PX - 0.5F;
         float x1 = 12.6F * PX - 0.5F;
@@ -71,7 +71,7 @@ public final class PoleRenderer implements BlockEntityRenderer<PoleBlockEntity> 
         float z = -0.5F + 2.05F * PX;
         quad(vc, pose, x0, y0, x1, y1, z, 0x1A1414, light);
         if (primal != null) {
-            float level = pole.charge() / (float) PoleBlockEntity.MAX_CHARGE;
+            float level = pole.charge() / (float) FocusBlockEntity.MAX_CHARGE;
             int color = primal == Primal.PERDITIO ? 0x6A6A6A : primal.color;
             quad(vc, pose, x0 + 0.2F * PX, y0 + 0.2F * PX, x1 - 0.2F * PX, y0 + 0.2F * PX + (y1 - y0 - 0.4F * PX) * level, z + 0.02F * PX,
                     color, LightTexture.FULL_BRIGHT);
@@ -90,7 +90,7 @@ public final class PoleRenderer implements BlockEntityRenderer<PoleBlockEntity> 
     }
 
     /** The soup's surface in the crucible next door, lower with every bowl taken. */
-    private static void soup(PoleBlockEntity pole, Direction facing, PoseStack pose, MultiBufferSource buffers) {
+    private static void soup(FocusBlockEntity pole, Direction facing, PoseStack pose, MultiBufferSource buffers) {
         BlockPos crucible = pole.getBlockPos().relative(facing);
         int light = pole.getLevel() == null ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(pole.getLevel(), crucible);
         TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(WATER);
@@ -117,7 +117,7 @@ public final class PoleRenderer implements BlockEntityRenderer<PoleBlockEntity> 
     }
 
     @Override
-    public AABB getRenderBoundingBox(PoleBlockEntity pole) {
+    public AABB getRenderBoundingBox(FocusBlockEntity pole) {
         return new AABB(pole.getBlockPos()).inflate(1.0);
     }
 }

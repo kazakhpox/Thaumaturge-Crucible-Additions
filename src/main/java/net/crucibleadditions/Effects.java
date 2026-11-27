@@ -27,21 +27,25 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
  * What each primal crystal does for its crucible, by itself, while a player is near. Each effect spends the crystal's charge
- * ({@link PoleBlockEntity#MAX_CHARGE} for a full one):
+ * ({@link FocusBlockEntity#MAX_CHARGE} for a full one):
  * <ul>
  * <li>Ignis heats the crucible with no fire under it, for free: it is no more than a fire would do.</li>
  * <li>Aqua keeps it full of water: 1 charge per 5 mB (5 buckets).</li>
  * <li>Aer blows liquid flux away instead of letting it spill on the ground: 20 charge a puddle.</li>
- * <li>Ordo halves the flux the crucible lets into the aura: 4 charge per flux kept back (at least 1).</li>
+ * <li>Ordo holds back a quarter of the flux the crucible lets into the aura: 4 charge per flux kept back (at least 1).</li>
  * <li>Terra gives each craft a 10% chance to come out twice: 15 charge a craft.</li>
  * <li>Perditio draws flux from the aura back into the water as Vitium, and, where the aura is thick with flux, now and then
  * as a random aspect: 1 flux every 10 seconds, 20 charge each.</li>
  * </ul>
+ * While Potentia ({@link Invocations}) burns in the crucible, its leaks come five times as fast and three quarters of their flux,
+ * goo or aura, burns away.
  */
 public final class Effects {
     public static final int AQUA_MB_PER_CHARGE = 5;
     public static final int AER_PER_SPILL = 20;
     public static final int ORDO_PER_FLUX = 4;
+    public static final float ORDO_SHARE = 0.25F;
+    public static final float POTENTIA_BURNS = 0.75F;
     public static final int TERRA_PER_CRAFT = 15;
     public static final float TERRA_CHANCE = 0.10F;
     public static final int PERDITIO_INTERVAL = 200;
@@ -78,8 +82,12 @@ public final class Effects {
         return true;
     }
 
-    /** Called before the crucible spills a puddle of liquid flux: true if Aer blows it away. */
+    /** Called before the crucible spills a puddle of liquid flux: true if Potentia burns it or Aer blows it away. */
     public static boolean aer(BlockEntity crucible) {
+        Circuit burning = potentia(crucible);
+        if (burning != null && burning.level().random.nextFloat() < POTENTIA_BURNS) {
+            return true;
+        }
         Circuit circuit = active(crucible);
         if (circuit == null || !circuit.spend(Primal.AER, AER_PER_SPILL)) {
             return false;
@@ -91,17 +99,43 @@ public final class Effects {
         return true;
     }
 
-    /** The flux the crucible is about to let into the aura, halved if Ordo holds it back. */
+    /** The flux the crucible is about to let into the aura: a quarter of it while Potentia burns, and a quarter less with Ordo. */
     public static float ordo(BlockEntity crucible, float flux) {
         if (flux <= 0.0F) {
             return flux;
         }
+        if (potentia(crucible) != null) {
+            flux *= 1.0F - POTENTIA_BURNS;
+        }
         Circuit circuit = active(crucible);
-        float kept = flux * 0.5F;
+        float kept = flux * ORDO_SHARE;
         if (circuit == null || !circuit.spend(Primal.ORDO, Math.max(1, (int) Math.ceil(kept * ORDO_PER_FLUX)))) {
             return flux;
         }
         return flux - kept;
+    }
+
+    /** The crucible's circuit while Potentia burns in it, else null. Works with no one near: the wand set it going. */
+    private static Circuit potentia(BlockEntity crucible) {
+        Level level = crucible.getLevel();
+        if (level == null || level.isClientSide) {
+            return null;
+        }
+        Circuit circuit = Circuit.at(level, crucible.getBlockPos());
+        return circuit != null && circuit.anode().potentiaUntil() > level.getGameTime() ? circuit : null;
+    }
+
+    /** Called by the crucible each tick: how much more to advance its leak counter (4 while Potentia burns, for five times as fast). */
+    public static int potentiaLeak(BlockEntity crucible) {
+        Circuit circuit = potentia(crucible);
+        if (circuit == null) {
+            return 0;
+        }
+        if (circuit.level() instanceof ServerLevel server && server.random.nextInt(4) == 0) {
+            BlockPos pos = circuit.pos();
+            server.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 2, 0.25, 0.05, 0.25, 0.01);
+        }
+        return 4;
     }
 
     private static void terra(CrucibleEvent.Crafted event) {
@@ -121,13 +155,13 @@ public final class Effects {
         }
     }
 
-    /** The red pole's server tick: Aqua and Perditio, which work on a timer rather than on the crucible's own events. */
-    static void tick(Level level, BlockPos pos, BlockState state, PoleBlockEntity pole) {
+    /** The anode focus's server tick: Aqua and Perditio, which work on a timer rather than on the crucible's own events. */
+    static void tick(Level level, BlockPos pos, BlockState state, FocusBlockEntity pole) {
         long time = level.getGameTime();
         if (time % 20 != 7) {
             return;
         }
-        Circuit circuit = Circuit.at(level, pos.relative(state.getValue(PoleBlock.FACING)));
+        Circuit circuit = Circuit.at(level, pos.relative(state.getValue(FocusBlock.FACING)));
         if (circuit == null || !circuit.attended()) {
             return;
         }
@@ -140,7 +174,7 @@ public final class Effects {
     private static void aqua(Circuit circuit) {
         FluidTank tank = circuit.crucible().getTank();
         int missing = tank.getCapacity() - tank.getFluidAmount();
-        if (missing <= 0 || circuit.red().soup() > 0 || !circuit.has(Primal.AQUA)
+        if (missing <= 0 || circuit.anode().soup() > 0 || !circuit.has(Primal.AQUA)
                 || !(tank.isEmpty() || tank.getFluid().is(Fluids.WATER))) {
             return;
         }
@@ -152,7 +186,7 @@ public final class Effects {
         circuit.syncCrucible();
         BlockPos pos = circuit.pos();
         if (circuit.level() instanceof ServerLevel server) {
-            Vec3 from = circuit.blue().crystalPoint();
+            Vec3 from = circuit.cathode().crystalPoint();
             server.sendParticles(ParticleTypes.SPLASH, from.x, from.y + 0.3, from.z, 8, 0.1, 0.05, 0.1, 0.0);
             server.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 0.4F, 1.3F);
         }
@@ -161,7 +195,7 @@ public final class Effects {
     private static void perditio(Circuit circuit) {
         Level level = circuit.level();
         BlockPos pos = circuit.pos();
-        if (circuit.crucible().getTank().isEmpty() || circuit.red().soup() > 0 || !circuit.has(Primal.PERDITIO)
+        if (circuit.crucible().getTank().isEmpty() || circuit.anode().soup() > 0 || !circuit.has(Primal.PERDITIO)
                 || AuraHelper.getFlux(level, pos) < 1.0F) {
             return;
         }

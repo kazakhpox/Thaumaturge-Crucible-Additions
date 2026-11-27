@@ -25,4 +25,12 @@ public final class AspectList {
     public int amountOf(Holder<IAspect> aspect) {
         throw new AssertionError();
     }
+
+    public AspectList add(Holder<IAspect> aspect, int amount) {
+        throw new AssertionError();
+    }
+
+    public AspectList reduce(Holder<IAspect> aspect, int amount) {
+        throw new AssertionError();
+    }
 }

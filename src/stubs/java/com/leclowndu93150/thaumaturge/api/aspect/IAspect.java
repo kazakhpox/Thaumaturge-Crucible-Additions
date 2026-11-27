@@ -9,5 +9,7 @@ public interface IAspect {
 
     int color();
 
+    java.util.List<net.minecraft.core.Holder<IAspect>> components();
+
     boolean isPrimal();
 }

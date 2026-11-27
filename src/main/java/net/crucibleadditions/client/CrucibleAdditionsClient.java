@@ -10,6 +10,6 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 public final class CrucibleAdditionsClient {
     public CrucibleAdditionsClient(IEventBus modBus) {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
-                event -> event.registerBlockEntityRenderer(CrucibleAdditions.POLE.get(), PoleRenderer::new));
+                event -> event.registerBlockEntityRenderer(CrucibleAdditions.FOCUS.get(), FocusRenderer::new));
     }
 }

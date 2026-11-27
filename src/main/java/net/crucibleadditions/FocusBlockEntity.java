@@ -19,18 +19,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A pole's crystal and its charge. A crystal goes in at {@link #MAX_CHARGE}; once any charge is spent it is fused to the pole
- * ({@link #locked()}) and crumbles at zero. The red pole also keeps the crucible's Victus soup, in servings.
+ * A focus's crystal and its charge. A crystal goes in at {@link #MAX_CHARGE}; once any charge is spent it is fused to the focus
+ * ({@link #locked()}) and crumbles at zero. The anode focus also keeps the crucible's Victus soup, in servings.
  */
-public final class PoleBlockEntity extends BlockEntity {
+public final class FocusBlockEntity extends BlockEntity {
     public static final int MAX_CHARGE = 1000;
 
     private ItemStack crystal = ItemStack.EMPTY;
     private int charge;
     private int soup;
+    private long potentiaUntil;
 
-    public PoleBlockEntity(BlockPos pos, BlockState state) {
-        super(CrucibleAdditions.POLE.get(), pos, state);
+    public FocusBlockEntity(BlockPos pos, BlockState state) {
+        super(CrucibleAdditions.FOCUS.get(), pos, state);
     }
 
     public ItemStack crystal() {
@@ -54,8 +55,8 @@ public final class PoleBlockEntity extends BlockEntity {
         return !crystal.isEmpty() && charge < MAX_CHARGE;
     }
 
-    public boolean isRed() {
-        return getBlockState().getBlock() instanceof PoleBlock pole && pole.red;
+    public boolean isAnode() {
+        return FocusBlock.isAnode(getBlockState());
     }
 
     public int soup() {
@@ -65,6 +66,16 @@ public final class PoleBlockEntity extends BlockEntity {
     public void setSoup(int servings) {
         soup = Math.max(0, servings);
         sync();
+    }
+
+    /** Game time until which Potentia burns in the crucible (kept on the anode). */
+    public long potentiaUntil() {
+        return potentiaUntil;
+    }
+
+    public void setPotentiaUntil(long time) {
+        potentiaUntil = time;
+        setChanged();
     }
 
     void insert(ItemStack one) {
@@ -115,7 +126,7 @@ public final class PoleBlockEntity extends BlockEntity {
 
     /** Where the crystal sits: in the socket, a little out from the crucible wall. */
     public Vec3 crystalPoint() {
-        var facing = getBlockState().getValue(PoleBlock.FACING);
+        var facing = getBlockState().getValue(FocusBlock.FACING);
         return Vec3.atCenterOf(getBlockPos()).add(facing.getStepX() * 0.28, 0.0, facing.getStepZ() * 0.28);
     }
 
@@ -135,6 +146,9 @@ public final class PoleBlockEntity extends BlockEntity {
         }
         tag.putInt("charge", crystal.isEmpty() ? 0 : charge);
         tag.putInt("soup", soup);
+        if (potentiaUntil > 0) {
+            tag.putLong("potentia_until", potentiaUntil);
+        }
     }
 
     @Override
@@ -143,6 +157,7 @@ public final class PoleBlockEntity extends BlockEntity {
         crystal = tag.contains("crystal") ? ItemStack.parseOptional(registries, tag.getCompound("crystal")) : ItemStack.EMPTY;
         charge = tag.getInt("charge");
         soup = tag.getInt("soup");
+        potentiaUntil = tag.getLong("potentia_until");
     }
 
     @Override

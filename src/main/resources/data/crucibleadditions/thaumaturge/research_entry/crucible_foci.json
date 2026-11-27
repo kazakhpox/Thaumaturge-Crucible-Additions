@@ -1,17 +1,17 @@
 {
   "category": "thaumaturge:alchemy",
-  "name": "research.crucibleadditions.crucible_poles.title",
+  "name": "research.crucibleadditions.crucible_foci.title",
   "parents": [
     "thaumaturge:base_alchemy"
   ],
   "column": 0,
   "row": 2,
   "icons": [
-    "crucibleadditions:red_pole"
+    "crucibleadditions:crucible_focus"
   ],
   "stages": [
     {
-      "text": "research.crucibleadditions.crucible_poles.stage_0",
+      "text": "research.crucibleadditions.crucible_foci.stage_0",
       "required_knowledge": [
         {
           "type": "observation",
@@ -29,10 +29,9 @@
       ]
     },
     {
-      "text": "research.crucibleadditions.crucible_poles.stage_1",
+      "text": "research.crucibleadditions.crucible_foci.stage_1",
       "recipes": [
-        "crucibleadditions:arcane/red_pole",
-        "crucibleadditions:arcane/blue_pole"
+        "crucibleadditions:arcane/crucible_focus"
       ]
     }
   ],

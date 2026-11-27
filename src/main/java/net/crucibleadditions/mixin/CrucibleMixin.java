@@ -7,7 +7,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.crucibleadditions.CrucibleExt;
 import net.crucibleadditions.Effects;
@@ -21,16 +23,26 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Thaumaturge's crucible, named by string (its jar is not on the compile classpath): Ignis stands in for the heat source,
- * Aer keeps liquid flux off the ground and Ordo halves the flux let into the aura ({@link Effects}).
+ * Aer keeps liquid flux off the ground, Ordo holds back some of the flux let into the aura and Potentia hurries the leaks
+ * ({@link Effects}).
  */
 @Mixin(targets = "com.leclowndu93150.thaumaturge.content.crucible.BlockEntityCrucible", remap = false)
 public abstract class CrucibleMixin implements CrucibleExt {
     @Shadow
     private AspectList aspects;
 
+    @Shadow
+    private int leakCounter;
+
     @Override
     public void crucibleadditions$setAspects(AspectList aspects) {
         this.aspects = aspects;
+    }
+
+    /** Potentia: the crucible leaks its aspects five times as fast. */
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void crucibleadditions$potentia(CallbackInfo ci) {
+        leakCounter += Effects.potentiaLeak((BlockEntity) (Object) this);
     }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE",

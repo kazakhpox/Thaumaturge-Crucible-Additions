@@ -2,10 +2,10 @@
   "type": "thaumaturge:arcane_workbench_shaped",
   "crystals": [
     {
-      "aspect": "thaumaturge:aqua"
+      "aspect": "thaumaturge:ignis"
     },
     {
-      "aspect": "thaumaturge:terra"
+      "aspect": "thaumaturge:aqua"
     },
     {
       "aspect": "thaumaturge:ordo"
@@ -15,27 +15,30 @@
     "N": {
       "tag": "c:nuggets/gold"
     },
-    "D": {
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "L": {
       "tag": "c:gems/lapis"
     },
     "Q": {
       "tag": "c:gems/quartz"
     },
-    "I": {
-      "tag": "c:ingots/iron"
+    "S": {
+      "item": "thaumaturge:stone_arcane"
     }
   },
   "pattern": [
-    "NDN",
-    "DQD",
-    "NIN"
+    "NSN",
+    "RQL",
+    "NSN"
   ],
   "research": {
-    "entry": "crucibleadditions:crucible_poles"
+    "entry": "crucibleadditions:crucible_foci"
   },
   "result": {
     "count": 1,
-    "id": "crucibleadditions:blue_pole"
+    "id": "crucibleadditions:crucible_focus"
   },
   "vis": 20
 }

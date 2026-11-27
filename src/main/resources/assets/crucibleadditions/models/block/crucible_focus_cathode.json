@@ -1,0 +1,6 @@
+{
+  "parent": "crucibleadditions:block/crucible_focus",
+  "textures": {
+    "tip": "crucibleadditions:block/focus_cathode"
+  }
+}

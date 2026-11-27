@@ -1,3 +1,5 @@
 {
-  "values": ["crucibleadditions:red_pole", "crucibleadditions:blue_pole"]
+  "values": [
+    "crucibleadditions:crucible_focus"
+  ]
 }

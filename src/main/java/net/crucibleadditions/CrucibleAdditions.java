@@ -1,6 +1,12 @@
 package net.crucibleadditions;
 
+import java.util.List;
+
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -24,8 +30,8 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Thaumaturge Crucible Additions: a red and a blue pole on opposite walls of Thaumaturge's crucible. Each holds one primal vis
- * crystal that works as a battery for the crucible ({@link Effects}); a wand burns a matching pair of crystals at once for a
+ * Thaumaturge Crucible Additions: two crucible foci, an anode and a cathode, on opposite walls of Thaumaturge's crucible. Each
+ * holds one primal vis crystal that works as a battery for the crucible ({@link Effects}); a wand burns a matching pair of crystals at once for a
  * stronger effect ({@link Invocations}).
  */
 @Mod(CrucibleAdditions.MOD_ID)
@@ -36,18 +42,24 @@ public final class CrucibleAdditions {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
 
-    public static final DeferredBlock<PoleBlock> RED_POLE = BLOCKS.register("red_pole", () -> new PoleBlock(true, poleProperties(MapColor.COLOR_RED)));
-    public static final DeferredBlock<PoleBlock> BLUE_POLE = BLOCKS.register("blue_pole", () -> new PoleBlock(false, poleProperties(MapColor.COLOR_BLUE)));
-    public static final DeferredItem<BlockItem> RED_POLE_ITEM = ITEMS.registerSimpleBlockItem(RED_POLE);
-    public static final DeferredItem<BlockItem> BLUE_POLE_ITEM = ITEMS.registerSimpleBlockItem(BLUE_POLE);
+    public static final DeferredBlock<FocusBlock> CRUCIBLE_FOCUS = BLOCKS.register("crucible_focus", () -> new FocusBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(1.5F, 6.0F).sound(SoundType.STONE).noOcclusion()
+                    .requiresCorrectToolForDrops().lightLevel(state -> 3)));
+    public static final DeferredItem<BlockItem> CRUCIBLE_FOCUS_ITEM = ITEMS.register("crucible_focus",
+            () -> new BlockItem(CRUCIBLE_FOCUS.get(), new Item.Properties()) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+                    lines.add(Component.translatable("tooltip.crucibleadditions.crucible_focus").withStyle(ChatFormatting.GRAY));
+                }
+            });
     public static final DeferredItem<Item> VICTUS_SOUP = ITEMS.register("victus_soup", () -> new Item(new Item.Properties().stacksTo(1)
             .food(new FoodProperties.Builder().nutrition(6).saturationModifier(0.6F)
                     .effect(() -> new MobEffectInstance(MobEffects.REGENERATION, 160, 1), 1.0F)
                     .usingConvertsTo(Items.BOWL).build())));
 
     @SuppressWarnings("DataFlowIssue")
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PoleBlockEntity>> POLE = BLOCK_ENTITIES.register("pole",
-            () -> BlockEntityType.Builder.of(PoleBlockEntity::new, RED_POLE.get(), BLUE_POLE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FocusBlockEntity>> FOCUS = BLOCK_ENTITIES.register("crucible_focus",
+            () -> BlockEntityType.Builder.of(FocusBlockEntity::new, CRUCIBLE_FOCUS.get()).build(null));
 
     private static final ResourceKey<CreativeModeTab> THAUMATURGE_TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
             ResourceLocation.fromNamespaceAndPath("thaumaturge", "thaumaturge"));
@@ -58,18 +70,12 @@ public final class CrucibleAdditions {
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(THAUMATURGE_TAB)) {
-                event.accept(RED_POLE_ITEM);
-                event.accept(BLUE_POLE_ITEM);
+                event.accept(CRUCIBLE_FOCUS_ITEM);
                 event.accept(VICTUS_SOUP);
             }
         });
         Effects.register(NeoForge.EVENT_BUS);
         Invocations.register(NeoForge.EVENT_BUS);
-    }
-
-    private static BlockBehaviour.Properties poleProperties(MapColor color) {
-        return BlockBehaviour.Properties.of().mapColor(color).strength(1.5F, 6.0F).sound(SoundType.COPPER).noOcclusion()
-                .requiresCorrectToolForDrops().lightLevel(state -> 3);
     }
 
     public static ResourceLocation id(String path) {

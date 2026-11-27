@@ -23,8 +23,8 @@ import com.leclowndu93150.thaumaturge.registry.TTWandParts;
 
 import net.crucibleadditions.CrucibleAdditions;
 import net.crucibleadditions.CrucibleExt;
-import net.crucibleadditions.PoleBlock;
-import net.crucibleadditions.PoleBlockEntity;
+import net.crucibleadditions.FocusBlock;
+import net.crucibleadditions.FocusBlockEntity;
 import net.crucibleadditions.Primal;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -82,6 +82,9 @@ public final class ShotDriver {
     private int wait;
     private int failures;
     private float fluxMark;
+    private float fluxAfter;
+    private int aspectMark;
+    private int gooMark;
     private int wandMark;
 
     private record Step(String name, BooleanSupplier until, Runnable action) {
@@ -120,7 +123,7 @@ public final class ShotDriver {
         then("view", 30, () -> view(1.3, -59.7, 1.9, 0.5, -59.5, 4.5));
         then("shot boiling", 5, () -> shot("01_ignis_aqua"));
         then("closeup", 30, () -> view(-2.1, -60, 3.7, -0.75, -59.5, 4.5));
-        then("shot closeup", 5, () -> shot("02_pole_closeup"));
+        then("shot closeup", 5, () -> shot("02_focus_closeup"));
         then("pry", 20, this::pry);
         then("check pry on client", 5, () -> {
             check("client sees the pried crystal gone", clientPole(CRUCIBLE.east()).crystal().isEmpty());
@@ -169,6 +172,110 @@ public final class ShotDriver {
         then("view empty", 30, () -> view(0.5, -59.3, 2.9, 0.5, -59.3, 4.5));
         then("shot empty", 5, () -> shot("04_soup_gone"));
 
+        // Lux: flux goo and gas around the crucible burn away; night vision.
+        then("lux", 30, () -> poles(Primal.AER, Primal.IGNIS));
+        then("lux wand", 20, () -> wand(Primal.AER, Primal.IGNIS, (level, crucible) -> {
+            com.leclowndu93150.thaumaturge.content.taint.flux.PhysicalFlux.placeGoo(level, CRUCIBLE.offset(3, 0, 0), 4);
+            com.leclowndu93150.thaumaturge.content.taint.flux.PhysicalFlux.placeGoo(level, CRUCIBLE.offset(0, 0, 3), 4);
+            com.leclowndu93150.thaumaturge.content.taint.flux.PhysicalFlux.placeGas(level, CRUCIBLE.offset(-3, 1, -2), 4);
+            gooMark = gooAround(level, CRUCIBLE);
+            System.out.println("[check] lux: flux blocks before " + gooMark);
+        }));
+        then("check lux", 5, () -> server(player -> {
+            check("there was flux to burn", gooMark > 0);
+            check("Lux burned the flux around the crucible", gooAround(player.serverLevel(), CRUCIBLE) == 0);
+            check("Lux gives night vision", player.hasEffect(MobEffects.NIGHT_VISION));
+        }));
+
+        // Potentia: five times the leaking for a minute.
+        then("potentia", 30, () -> poles(Primal.IGNIS, Primal.ORDO));
+        then("potentia wand", 100, () -> wand(Primal.IGNIS, Primal.ORDO, (level, crucible) -> {
+            ((CrucibleExt) crucible).crucibleadditions$setAspects(com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY);
+            crucible.getTank().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
+            crucible.addAspects(aspect(level, "aqua"), 40);
+        }));
+        then("check potentia", 5, () -> server(player -> {
+            int left = crucible(player.serverLevel()).orElseThrow().getAspects().totalAmount();
+            System.out.println("[check] potentia: aspects " + aspectMark + " -> " + left + " in 5 s");
+            check("Potentia boils off about five times as fast", aspectMark - left >= 3);
+            ((CrucibleExt) crucible(player.serverLevel()).orElseThrow()).crucibleadditions$setAspects(com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY);
+            pole(player.serverLevel(), CRUCIBLE.west()).setPotentiaUntil(0);
+        }));
+
+        // Vitreus: aspects back into crystals.
+        then("vitreus", 30, () -> poles(Primal.TERRA, Primal.AER));
+        then("vitreus wand", 20, () -> wand(Primal.TERRA, Primal.AER, (level, crucible) -> {
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(CRUCIBLE).inflate(6)).forEach(ItemEntity::discard);
+            ((CrucibleExt) crucible).crucibleadditions$setAspects(com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY);
+            crucible.addAspects(aspect(level, "aer"), 12);
+            crucible.addAspects(aspect(level, "ignis"), 7);
+            crucible.addAspects(aspect(level, "terra"), 3);
+        }));
+        then("check vitreus", 5, () -> server(player -> {
+            ServerLevel level = player.serverLevel();
+            java.util.Map<Primal, Integer> made = new java.util.EnumMap<>(Primal.class);
+            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(CRUCIBLE).inflate(6))) {
+                Primal primal = Primal.of(item.getItem());
+                if (primal != null) {
+                    made.merge(primal, item.getItem().getCount(), Integer::sum);
+                }
+                item.discard();
+            }
+            var left = crucible(level).orElseThrow().getAspects();
+            System.out.println("[check] vitreus: crystals " + made + ", left " + left.totalAmount());
+            check("Vitreus made 2 Aer and 1 Ignis crystals", made.getOrDefault(Primal.AER, 0) == 2 && made.getOrDefault(Primal.IGNIS, 0) == 1 && made.size() == 2);
+            check("and left the rest in the water", left.totalAmount() == 7 || left.totalAmount() == 6);
+        }));
+
+        // Permutatio: each aspect becomes another of the same order.
+        then("permutatio", 30, () -> poles(Primal.PERDITIO, Primal.ORDO));
+        then("permutatio wand", 20, () -> wand(Primal.PERDITIO, Primal.ORDO, (level, crucible) -> {
+            ((CrucibleExt) crucible).crucibleadditions$setAspects(com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY);
+            crucible.addAspects(aspect(level, "aer"), 10);
+            crucible.addAspects(aspect(level, "victus"), 6);
+        }));
+        then("check permutatio", 5, () -> server(player -> {
+            var left = crucible(player.serverLevel()).orElseThrow().getAspects();
+            int primal = 0;
+            int first = 0;
+            boolean aerLeft = false;
+            for (var entry : left.entries()) {
+                int order = order(entry.aspect());
+                if (order == 0) {
+                    primal += entry.amount();
+                } else if (order == 1) {
+                    first += entry.amount();
+                }
+                aerLeft |= entry.aspect().is(ResourceLocation.fromNamespaceAndPath("thaumaturge", "aer"));
+            }
+            System.out.println("[check] permutatio: " + left.entries().stream().map(e -> e.aspect().getRegisteredName() + "x" + e.amount()).toList());
+            check("Permutatio kept the orders: 10 primal, 6 of the first order", primal == 10 && first == 6);
+            check("and changed the primal", !aerLeft);
+        }));
+
+        // Gelum: the crucible freezes and its aspects crawl out as a flux slime.
+        then("gelum", 30, () -> poles(Primal.IGNIS, Primal.PERDITIO));
+        then("gelum wand", 10, () -> wand(Primal.IGNIS, Primal.PERDITIO, (level, crucible) -> {
+            level.getServer().setDifficulty(Difficulty.NORMAL, true);
+            ((CrucibleExt) crucible).crucibleadditions$setAspects(com.leclowndu93150.thaumaturge.api.aspect.AspectList.EMPTY);
+            crucible.getTank().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
+            crucible.addAspects(aspect(level, "terra"), 30);
+        }));
+        then("view gelum", 20, () -> view(1.3, -59.7, 1.9, 0.5, -59.5, 4.5));
+        then("shot gelum", 5, () -> shot("05_gelum_slime"));
+        then("check gelum", 5, () -> server(player -> {
+            ServerLevel level = player.serverLevel();
+            BlockEntityCrucible crucible = crucible(level).orElseThrow();
+            var slimes = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Slime.class, new AABB(CRUCIBLE).inflate(8),
+                    slime -> BuiltInRegistries.ENTITY_TYPE.getKey(slime.getType()).getPath().equals("thaumic_slime"));
+            System.out.println("[check] gelum: slimes " + slimes.stream().map(slime -> slime.getSize()).toList() + ", flux " + fluxMark + " -> " + fluxAfter);
+            check("Gelum emptied the crucible", crucible.getAspects().isEmpty() && crucible.getTank().isEmpty());
+            check("into a flux slime of size 2", slimes.size() == 1 && slimes.get(0).getSize() == 2);
+            check("with no flux in the aura", fluxAfter <= fluxMark + 0.01F);
+            slimes.forEach(slime -> slime.discard());
+            level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+        }));
+
         then("done", 20, () -> {
             System.out.println("[check] " + (failures == 0 ? "ALL PASSED" : failures + " FAILED"));
             Minecraft.getInstance().stop();
@@ -194,13 +301,17 @@ public final class ShotDriver {
     /** Places poles through the item, as a player would, and checks which placements the block refuses. */
     private void placement() {
         server(player -> {
-            check("red pole on the west wall", place(player, CrucibleAdditions.RED_POLE_ITEM.get(), Direction.WEST));
-            check("second red pole refused", !place(player, CrucibleAdditions.RED_POLE_ITEM.get(), Direction.EAST));
-            check("blue pole beside the red refused", !place(player, CrucibleAdditions.BLUE_POLE_ITEM.get(), Direction.NORTH));
-            check("pole on top refused", !place(player, CrucibleAdditions.BLUE_POLE_ITEM.get(), Direction.UP));
-            check("blue pole on the opposite wall", place(player, CrucibleAdditions.BLUE_POLE_ITEM.get(), Direction.EAST));
+            Item focus = CrucibleAdditions.CRUCIBLE_FOCUS_ITEM.get();
+            ServerLevel level = player.serverLevel();
+            check("first focus on the west wall", place(player, focus, Direction.WEST));
+            check("and it is the anode", level.getBlockState(PLACING.west()).getValue(FocusBlock.POLARITY) == FocusBlock.Polarity.ANODE);
+            check("focus beside the anode refused", !place(player, focus, Direction.NORTH));
+            check("focus on top refused", !place(player, focus, Direction.UP));
+            check("second focus on the opposite wall", place(player, focus, Direction.EAST));
+            check("and it is the cathode", level.getBlockState(PLACING.east()).getValue(FocusBlock.POLARITY) == FocusBlock.Polarity.CATHODE);
+            check("no third focus", !place(player, focus, Direction.NORTH) && !place(player, focus, Direction.SOUTH));
             player.serverLevel().setBlockAndUpdate(PLACING, Blocks.AIR.defaultBlockState());
-            check("poles fall off with the crucible", player.serverLevel().getBlockState(PLACING.west()).isAir()
+            check("foci fall off with the crucible", player.serverLevel().getBlockState(PLACING.west()).isAir()
                     && player.serverLevel().getBlockState(PLACING.east()).isAir());
             player.serverLevel().getEntitiesOfClass(ItemEntity.class, new AABB(PLACING).inflate(4)).forEach(ItemEntity::discard);
         });
@@ -219,8 +330,9 @@ public final class ShotDriver {
             ServerLevel level = player.serverLevel();
             level.setBlockAndUpdate(CRUCIBLE.west(), Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(CRUCIBLE.east(), Blocks.AIR.defaultBlockState());
-            level.setBlockAndUpdate(CRUCIBLE.west(), CrucibleAdditions.RED_POLE.get().defaultBlockState().setValue(PoleBlock.FACING, Direction.EAST));
-            level.setBlockAndUpdate(CRUCIBLE.east(), CrucibleAdditions.BLUE_POLE.get().defaultBlockState().setValue(PoleBlock.FACING, Direction.WEST));
+            var focus = CrucibleAdditions.CRUCIBLE_FOCUS.get().defaultBlockState();
+            level.setBlockAndUpdate(CRUCIBLE.west(), focus.setValue(FocusBlock.FACING, Direction.EAST).setValue(FocusBlock.POLARITY, FocusBlock.Polarity.ANODE));
+            level.setBlockAndUpdate(CRUCIBLE.east(), focus.setValue(FocusBlock.FACING, Direction.WEST).setValue(FocusBlock.POLARITY, FocusBlock.Polarity.CATHODE));
             insert(player, CRUCIBLE.west(), red);
             insert(player, CRUCIBLE.east(), blue);
             check("crystals in: " + red + " / " + blue, pole(level, CRUCIBLE.west()).primal() == red && pole(level, CRUCIBLE.east()).primal() == blue);
@@ -242,14 +354,14 @@ public final class ShotDriver {
         server(player -> {
             ServerLevel level = player.serverLevel();
             BlockEntityCrucible crucible = crucible(level).orElseThrow();
-            PoleBlockEntity red = pole(level, CRUCIBLE.west());
-            PoleBlockEntity blue = pole(level, CRUCIBLE.east());
+            FocusBlockEntity red = pole(level, CRUCIBLE.west());
+            FocusBlockEntity blue = pole(level, CRUCIBLE.east());
             System.out.println("[check] tank " + crucible.getTank().getFluidAmount() + " heat " + crucible.getHeat()
                     + " ignis " + red.charge() + " aqua " + blue.charge());
             check("Aqua filled the crucible", crucible.getTank().getFluidAmount() == crucible.getTank().getCapacity());
-            check("Aqua spent 200 charge on a bucket", blue.charge() == PoleBlockEntity.MAX_CHARGE - 200);
+            check("Aqua spent 200 charge on a bucket", blue.charge() == FocusBlockEntity.MAX_CHARGE - 200);
             check("Ignis brought it to the boil with no fire", crucible.getHeat() > 150);
-            check("Ignis spent no charge", red.charge() == PoleBlockEntity.MAX_CHARGE);
+            check("Ignis spent no charge", red.charge() == FocusBlockEntity.MAX_CHARGE);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             level.getBlockState(CRUCIBLE.east()).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(CRUCIBLE.east()), Direction.UP, CRUCIBLE.east(), false));
             check("a spent crystal stays in its pole", blue.primal() == Primal.AQUA && player.getMainHandItem().isEmpty());
@@ -290,10 +402,10 @@ public final class ShotDriver {
                 }
                 item.discard();
             }
-            PoleBlockEntity terra = pole(level, CRUCIBLE.west());
+            FocusBlockEntity terra = pole(level, CRUCIBLE.west());
             System.out.println("[check] crystals from 60 crafts: " + crystals + ", terra charge " + terra.charge());
             check("Terra doubled some crafts", crystals > 60 && crystals < 80);
-            check("Terra spent 15 a craft", terra.charge() == PoleBlockEntity.MAX_CHARGE - 15 * 60);
+            check("Terra spent 15 a craft", terra.charge() == FocusBlockEntity.MAX_CHARGE - 15 * 60);
         });
     }
 
@@ -314,13 +426,13 @@ public final class ShotDriver {
                 delta[i] = AuraHelper.getFlux(level, at[i]) - flux;
                 goo[i] = gooAround(level, at[i]) - before;
             }
-            PoleBlockEntity aer = pole(level, CRUCIBLE.west());
-            PoleBlockEntity ordo = pole(level, CRUCIBLE.east());
+            FocusBlockEntity aer = pole(level, CRUCIBLE.west());
+            FocusBlockEntity ordo = pole(level, CRUCIBLE.east());
             System.out.println("[check] spill of 60 without poles: flux +" + delta[0] + ", goo " + goo[0] + "; with Aer and Ordo: flux +"
                     + delta[1] + ", goo " + goo[1] + "; aer " + aer.charge() + " ordo " + ordo.charge());
             check("Aer kept liquid flux off the ground", goo[1] == 0);
-            check("Ordo halved the flux into the aura", delta[1] > 0 && Math.abs(delta[1] - 30.0F) < 0.5F);
-            check("Ordo spent charge", ordo.charge() == PoleBlockEntity.MAX_CHARGE - 120);
+            check("Ordo held back a quarter of the flux", Math.abs(delta[1] - 45.0F) < 0.5F);
+            check("Ordo spent charge", ordo.charge() == FocusBlockEntity.MAX_CHARGE - 60);
         });
     }
 
@@ -342,20 +454,26 @@ public final class ShotDriver {
             System.out.println("[check] perditio: flux " + fluxMark + " -> " + flux + ", crucible " + crucible.getAspects()
                     + ", perditio " + pole(level, CRUCIBLE.west()).charge());
             check("Perditio drew flux from the aura", flux < fluxMark - 0.5F);
-            check("Perditio spent 20 a flux", pole(level, CRUCIBLE.west()).charge() % 20 == 0 && pole(level, CRUCIBLE.west()).charge() < PoleBlockEntity.MAX_CHARGE);
+            check("Perditio spent 20 a flux", pole(level, CRUCIBLE.west()).charge() % 20 == 0 && pole(level, CRUCIBLE.west()).charge() < FocusBlockEntity.MAX_CHARGE);
             check("into the crucible as aspects", crucible.getAspects().totalAmount() >= 1);
         });
     }
 
     private void wand(Primal a, Primal b) {
+        wand(a, b, (level, crucible) -> {
+            crucible.getTank().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
+            crucible.addAspects(aspect(level, "terra"), 30);
+        });
+    }
+
+    /** Gets the crucible ready, then a wand full of vis on it, as a player in survival. */
+    private void wand(Primal a, Primal b, java.util.function.BiConsumer<ServerLevel, BlockEntityCrucible> prep) {
         server(player -> {
             ServerLevel level = player.serverLevel();
             player.setGameMode(GameType.SURVIVAL);
             BlockEntityCrucible crucible = crucible(level).orElseThrow();
-            if (a == Primal.AER) {
-                crucible.getTank().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
-                crucible.addAspects(aspect(level, "terra"), 30);
-            }
+            prep.accept(level, crucible);
+            aspectMark = crucible.getAspects().totalAmount();
             ItemStack wand = ItemWand.create(TTItems.WAND.get(), TTWandParts.CAP_IRON.get(), TTWandParts.ROD_WOOD.get(), false);
             for (Primal primal : Primal.values()) {
                 wand = WandAccess.withVis(wand, primal.key(), 2500);
@@ -365,6 +483,8 @@ public final class ShotDriver {
             wandMark = WandAccess.getVis(wand, a.key());
             player.gameMode.useItemOn(player, level, wand, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(CRUCIBLE).add(0, 0.5, 0), Direction.UP, CRUCIBLE, false));
+            fluxAfter = AuraHelper.getFlux(level, CRUCIBLE);
+            check(a + " + " + b + ": both crystals burned", pole(level, CRUCIBLE.west()).crystal().isEmpty() && pole(level, CRUCIBLE.east()).crystal().isEmpty());
             player.setGameMode(GameType.CREATIVE);
         });
     }
@@ -377,7 +497,8 @@ public final class ShotDriver {
             System.out.println("[check] vacuos: aspects " + crucible.getAspects() + ", flux " + fluxMark + " -> " + AuraHelper.getFlux(level, CRUCIBLE)
                     + ", wand aer " + wandMark + " -> " + vis);
             check("Vacuos emptied the crucible's aspects", crucible.getAspects().isEmpty());
-            check("without flux", AuraHelper.getFlux(level, CRUCIBLE) <= fluxMark + 0.01F);
+            System.out.println("[check] vacuos flux at the moment: " + fluxMark + " -> " + fluxAfter);
+            check("half of its flux into the aura", Math.abs(fluxAfter - fluxMark - aspectMark * 0.5F) < 0.01F);
             check("and burned both crystals", pole(level, CRUCIBLE.west()).crystal().isEmpty() && pole(level, CRUCIBLE.east()).crystal().isEmpty());
             check("for 5 vis from the wand", vis == wandMark - 500);
             check("the water stays", crucible.getTank().getFluidAmount() > 0);
@@ -388,7 +509,7 @@ public final class ShotDriver {
         server(player -> {
             ServerLevel level = player.serverLevel();
             BlockEntityCrucible crucible = crucible(level).orElseThrow();
-            PoleBlockEntity red = pole(level, CRUCIBLE.west());
+            FocusBlockEntity red = pole(level, CRUCIBLE.west());
             System.out.println("[check] victus: soup " + red.soup() + ", tank " + crucible.getTank().getFluidAmount());
             check("Victus made 8 bowls of soup from a bucket", red.soup() == 8);
             check("out of the water", crucible.getTank().isEmpty());
@@ -445,8 +566,16 @@ public final class ShotDriver {
         });
     }
 
-    private static PoleBlockEntity clientPole(BlockPos pos) {
-        return (PoleBlockEntity) Minecraft.getInstance().level.getBlockEntity(pos);
+    private static int order(Holder<IAspect> aspect) {
+        int order = 0;
+        for (Holder<IAspect> component : aspect.value().components()) {
+            order = Math.max(order, order(component) + 1);
+        }
+        return order;
+    }
+
+    private static FocusBlockEntity clientPole(BlockPos pos) {
+        return (FocusBlockEntity) Minecraft.getInstance().level.getBlockEntity(pos);
     }
 
     private void eat() {
@@ -475,8 +604,8 @@ public final class ShotDriver {
         return level.getBlockEntity(CRUCIBLE) instanceof BlockEntityCrucible crucible ? java.util.Optional.of(crucible) : java.util.Optional.empty();
     }
 
-    private static PoleBlockEntity pole(ServerLevel level, BlockPos pos) {
-        return (PoleBlockEntity) level.getBlockEntity(pos);
+    private static FocusBlockEntity pole(ServerLevel level, BlockPos pos) {
+        return (FocusBlockEntity) level.getBlockEntity(pos);
     }
 
     private static Holder<IAspect> aspect(ServerLevel level, String id) {

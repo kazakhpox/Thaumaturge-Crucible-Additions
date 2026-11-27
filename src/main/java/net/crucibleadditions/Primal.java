@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
-/** The six primal aspects a pole takes, read off a Thaumaturge vis crystal ({@code thaumaturge:essentia_crystal}). */
+/** The six primal aspects a crucible focus takes, read off a Thaumaturge vis crystal ({@code thaumaturge:essentia_crystal}). */
 public enum Primal {
     AER(0xFFFF7E),
     ORDO(0xD5D4EC),

@@ -32,40 +32,58 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * A crucible pole: a socket for one primal vis crystal, hung on an outer side wall of Thaumaturge's crucible. {@link #FACING}
- * points from the pole to the crucible. A crucible takes one red and one blue pole, on opposite walls.
+ * A crucible focus: a socket for one primal vis crystal, hung on an outer side wall of Thaumaturge's crucible. {@link #FACING}
+ * points from the focus to the crucible. A crucible takes two, on opposite walls: the first one hung becomes the anode (red),
+ * the one across from it the cathode (blue).
  */
-public final class PoleBlock extends HorizontalDirectionalBlock implements EntityBlock {
+public final class FocusBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final ResourceLocation CRUCIBLE = ResourceLocation.fromNamespaceAndPath("thaumaturge", "crucible");
-    private static final MapCodec<PoleBlock> RED_CODEC = simpleCodec(properties -> new PoleBlock(true, properties));
-    private static final MapCodec<PoleBlock> BLUE_CODEC = simpleCodec(properties -> new PoleBlock(false, properties));
+    private static final MapCodec<FocusBlock> CODEC = simpleCodec(FocusBlock::new);
+    public static final EnumProperty<Polarity> POLARITY = EnumProperty.create("polarity", Polarity.class);
     private static final VoxelShape NORTH = box(3, 2, 0, 13, 14, 5);
     private static final VoxelShape SOUTH = box(3, 2, 11, 13, 14, 16);
     private static final VoxelShape WEST = box(0, 2, 3, 5, 14, 13);
     private static final VoxelShape EAST = box(11, 2, 3, 16, 14, 13);
 
-    public final boolean red;
+    public enum Polarity implements StringRepresentable {
+        ANODE,
+        CATHODE;
 
-    public PoleBlock(boolean red, Properties properties) {
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public Component title() {
+            return Component.translatable("polarity.crucibleadditions." + getSerializedName());
+        }
+    }
+
+    public FocusBlock(Properties properties) {
         super(properties);
-        this.red = red;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(POLARITY, Polarity.ANODE));
     }
 
     @Override
     protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return red ? RED_CODEC : BLUE_CODEC;
+        return CODEC;
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, POLARITY);
+    }
+
+    public static boolean isAnode(BlockState state) {
+        return state.getBlock() instanceof FocusBlock && state.getValue(POLARITY) == Polarity.ANODE;
     }
 
     public static boolean isCrucible(BlockState state) {
@@ -82,7 +100,10 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
         };
     }
 
-    /** Only on a side wall of a crucible, and only where the crucible's other pole (if any) would face it across the crucible. */
+    /**
+     * Only on a side wall of a crucible, and only across the crucible from its other focus, if it has one. A focus takes the
+     * polarity the crucible still lacks: anode first.
+     */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -100,15 +121,20 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
             return null;
         }
         String refusal = null;
+        int foci = 0;
+        Polarity polarity = Polarity.ANODE;
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockState other = level.getBlockState(crucible.relative(side));
-            if (other.getBlock() instanceof PoleBlock pole && other.getValue(FACING) == side.getOpposite()) {
-                if (pole.red == red) {
-                    refusal = red ? "message.crucibleadditions.has_red" : "message.crucibleadditions.has_blue";
-                } else if (side != face.getOpposite()) {
+            if (other.getBlock() instanceof FocusBlock && other.getValue(FACING) == side.getOpposite()) {
+                foci++;
+                polarity = other.getValue(POLARITY) == Polarity.ANODE ? Polarity.CATHODE : Polarity.ANODE;
+                if (side != face.getOpposite()) {
                     refusal = "message.crucibleadditions.opposite";
                 }
             }
+        }
+        if (foci >= 2) {
+            refusal = "message.crucibleadditions.has_both";
         }
         if (refusal != null) {
             if (level.isClientSide && context.getPlayer() != null) {
@@ -116,7 +142,7 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
             }
             return null;
         }
-        return defaultBlockState().setValue(FACING, toCrucible);
+        return defaultBlockState().setValue(FACING, toCrucible).setValue(POLARITY, polarity);
     }
 
     @Override
@@ -134,7 +160,7 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof PoleBlockEntity pole)) {
+        if (!(level.getBlockEntity(pos) instanceof FocusBlockEntity pole)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (stack.is(Invocations.WANDS) && !pole.crystal().isEmpty()) {
@@ -158,7 +184,7 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
     }
 
     /** A wand pries out any crystal: a full one comes back whole, one already drawn on breaks as it comes out. */
-    private static void pryOut(PoleBlockEntity pole, Player player) {
+    private static void pryOut(FocusBlockEntity pole, Player player) {
         Primal primal = pole.primal();
         if (pole.locked()) {
             pole.shatter();
@@ -172,10 +198,10 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
         }
     }
 
-    /** Empty hand: takes the crystal back while it is still full; otherwise says what the pole holds. */
+    /** Empty hand: takes the crystal back while it is still full; otherwise says what the focus holds. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof PoleBlockEntity pole)) {
+        if (!(level.getBlockEntity(pos) instanceof FocusBlockEntity pole)) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
@@ -183,20 +209,20 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
         }
         Primal primal = pole.primal();
         if (primal == null) {
-            player.displayClientMessage(Component.translatable("message.crucibleadditions.empty"), true);
+            player.displayClientMessage(Component.translatable("message.crucibleadditions.empty", state.getValue(POLARITY).title()), true);
         } else if (!pole.locked() && player.getMainHandItem().isEmpty()) {
             player.setItemInHand(InteractionHand.MAIN_HAND, pole.take());
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
         } else {
             player.displayClientMessage(Component.translatable(pole.locked() ? "message.crucibleadditions.locked" : "message.crucibleadditions.full",
-                    primal.title(), pole.percent()), true);
+                    state.getValue(POLARITY).title(), primal.title(), pole.percent()), true);
         }
         return InteractionResult.CONSUME;
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PoleBlockEntity pole && !pole.crystal().isEmpty()) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof FocusBlockEntity pole && !pole.crystal().isEmpty()) {
             if (pole.locked()) {
                 pole.shatter();
             } else {
@@ -209,31 +235,31 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new PoleBlockEntity(pos, state);
+        return new FocusBlockEntity(pos, state);
     }
 
     @Nullable
     @Override
     @SuppressWarnings("unchecked")
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide || !red || type != CrucibleAdditions.POLE.get()) {
+        if (level.isClientSide || state.getValue(POLARITY) != Polarity.ANODE || type != CrucibleAdditions.FOCUS.get()) {
             return null;
         }
-        return (BlockEntityTicker<T>) (BlockEntityTicker<PoleBlockEntity>) (l, pos, s, pole) -> Effects.tick(l, pos, s, pole);
+        return (BlockEntityTicker<T>) (BlockEntityTicker<FocusBlockEntity>) (l, pos, s, pole) -> Effects.tick(l, pos, s, pole);
     }
 
-    /** A faint stream of the crystals' colours from the red pole to the blue one while both hold a crystal. */
+    /** A faint stream of the crystals' colours from the anode focus to the cathode while both hold a crystal. */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!red || random.nextInt(3) != 0) {
+        if (state.getValue(POLARITY) != Polarity.ANODE || random.nextInt(3) != 0) {
             return;
         }
         Circuit circuit = Circuit.at(level, pos.relative(state.getValue(FACING)));
-        if (circuit == null || circuit.red().primal() == null || circuit.blue().primal() == null) {
+        if (circuit == null || circuit.anode().primal() == null || circuit.cathode().primal() == null) {
             return;
         }
-        Vec3 from = circuit.red().crystalPoint();
-        Vec3 to = circuit.blue().crystalPoint();
+        Vec3 from = circuit.anode().crystalPoint();
+        Vec3 to = circuit.cathode().crystalPoint();
         Vec3 path = from.subtract(to);
         level.addParticle(ParticleTypes.ENCHANT, to.x, to.y + 0.15, to.z, path.x, path.y + random.nextFloat() * 0.6, path.z);
     }

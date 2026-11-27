@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,polarity=anode": {
+      "model": "crucibleadditions:block/crucible_focus_anode"
+    },
+    "facing=north,polarity=cathode": {
+      "model": "crucibleadditions:block/crucible_focus_cathode"
+    },
+    "facing=east,polarity=anode": {
+      "model": "crucibleadditions:block/crucible_focus_anode",
+      "y": 90
+    },
+    "facing=east,polarity=cathode": {
+      "model": "crucibleadditions:block/crucible_focus_cathode",
+      "y": 90
+    },
+    "facing=south,polarity=anode": {
+      "model": "crucibleadditions:block/crucible_focus_anode",
+      "y": 180
+    },
+    "facing=south,polarity=cathode": {
+      "model": "crucibleadditions:block/crucible_focus_cathode",
+      "y": 180
+    },
+    "facing=west,polarity=anode": {
+      "model": "crucibleadditions:block/crucible_focus_anode",
+      "y": 270
+    },
+    "facing=west,polarity=cathode": {
+      "model": "crucibleadditions:block/crucible_focus_cathode",
+      "y": 270
+    }
+  }
+}
