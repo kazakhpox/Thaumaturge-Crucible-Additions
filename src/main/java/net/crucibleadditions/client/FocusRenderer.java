@@ -64,8 +64,8 @@ public final class FocusRenderer implements BlockEntityRenderer<FocusBlockEntity
 
     private static void chargeBar(FocusBlockEntity pole, Primal primal, PoseStack pose, MultiBufferSource buffers, int light) {
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
-        float x0 = 11.4F * PX - 0.5F;
-        float x1 = 12.6F * PX - 0.5F;
+        float x0 = 11.3F * PX - 0.5F;
+        float x1 = 12.7F * PX - 0.5F;
         float y0 = 4.0F * PX - 0.5F;
         float y1 = 12.0F * PX - 0.5F;
         float z = -0.5F + 2.05F * PX;

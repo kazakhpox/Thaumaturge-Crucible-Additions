@@ -11,5 +11,6 @@ public final class CrucibleAdditionsClient {
     public CrucibleAdditionsClient(IEventBus modBus) {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.registerBlockEntityRenderer(CrucibleAdditions.FOCUS.get(), FocusRenderer::new));
+        FocusStatusHud.register(modBus);
     }
 }

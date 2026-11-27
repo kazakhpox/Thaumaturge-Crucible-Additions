@@ -4,6 +4,8 @@ import com.mojang.serialization.MapCodec;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BiConsumer;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -48,10 +50,10 @@ public final class FocusBlock extends HorizontalDirectionalBlock implements Enti
     public static final ResourceLocation CRUCIBLE = ResourceLocation.fromNamespaceAndPath("thaumaturge", "crucible");
     private static final MapCodec<FocusBlock> CODEC = simpleCodec(FocusBlock::new);
     public static final EnumProperty<Polarity> POLARITY = EnumProperty.create("polarity", Polarity.class);
-    private static final VoxelShape NORTH = box(3, 2, 0, 13, 14, 5);
-    private static final VoxelShape SOUTH = box(3, 2, 11, 13, 14, 16);
-    private static final VoxelShape WEST = box(0, 2, 3, 5, 14, 13);
-    private static final VoxelShape EAST = box(11, 2, 3, 16, 14, 13);
+    private static final VoxelShape NORTH = box(2, 1, 0, 14, 15, 5);
+    private static final VoxelShape SOUTH = box(2, 1, 11, 14, 15, 16);
+    private static final VoxelShape WEST = box(0, 1, 2, 5, 15, 14);
+    private static final VoxelShape EAST = box(11, 1, 2, 16, 15, 14);
 
     public enum Polarity implements StringRepresentable {
         ANODE,
@@ -60,10 +62,6 @@ public final class FocusBlock extends HorizontalDirectionalBlock implements Enti
         @Override
         public String getSerializedName() {
             return name().toLowerCase(java.util.Locale.ROOT);
-        }
-
-        public Component title() {
-            return Component.translatable("polarity.crucibleadditions." + getSerializedName());
         }
     }
 
@@ -198,24 +196,34 @@ public final class FocusBlock extends HorizontalDirectionalBlock implements Enti
         }
     }
 
-    /** Empty hand: takes the crystal back while it is still full; otherwise says what the focus holds. */
+    /**
+     * Shows a focus's status to the player who clicked it, two lines over the hotbar: set by the client
+     * ({@code FocusStatusHud}), a no-op on a dedicated server.
+     */
+    public static BiConsumer<Component, Component> status = (line, hint) -> {
+    };
+
+    /** Empty hand: takes the crystal back while it is still full; otherwise says what the focus holds and how to get it out. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof FocusBlockEntity pole)) {
             return InteractionResult.PASS;
         }
+        Primal primal = pole.primal();
+        boolean takes = primal != null && !pole.locked() && player.getMainHandItem().isEmpty();
         if (level.isClientSide) {
+            if (primal == null) {
+                status.accept(Component.translatable("message.crucibleadditions.empty"),
+                        Component.translatable("message.crucibleadditions.empty.hint"));
+            } else if (!takes) {
+                String key = pole.locked() ? "message.crucibleadditions.locked" : "message.crucibleadditions.full";
+                status.accept(Component.translatable(key, primal.title(), pole.percent()), Component.translatable(key + ".hint"));
+            }
             return InteractionResult.SUCCESS;
         }
-        Primal primal = pole.primal();
-        if (primal == null) {
-            player.displayClientMessage(Component.translatable("message.crucibleadditions.empty", state.getValue(POLARITY).title()), true);
-        } else if (!pole.locked() && player.getMainHandItem().isEmpty()) {
+        if (takes) {
             player.setItemInHand(InteractionHand.MAIN_HAND, pole.take());
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
-        } else {
-            player.displayClientMessage(Component.translatable(pole.locked() ? "message.crucibleadditions.locked" : "message.crucibleadditions.full",
-                    state.getValue(POLARITY).title(), primal.title(), pole.percent()), true);
         }
         return InteractionResult.CONSUME;
     }

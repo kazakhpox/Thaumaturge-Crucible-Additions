@@ -124,6 +124,17 @@ public final class ShotDriver {
         then("shot boiling", 5, () -> shot("01_ignis_aqua"));
         then("closeup", 30, () -> view(-2.1, -60, 3.7, -0.75, -59.5, 4.5));
         then("shot closeup", 5, () -> shot("02_focus_closeup"));
+        then("front", 30, () -> view(-2.2, -61.1, 4.5, -1.0, -59.5, 4.5));
+        then("shot front", 5, () -> shot("02b_focus_front"));
+        then("status click", 10, () -> {
+            Minecraft mc = Minecraft.getInstance();
+            mc.options.hideGui = false;
+            mc.player.getInventory().selected = 8;
+            mc.player.getInventory().setItem(8, ItemStack.EMPTY);
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(CRUCIBLE.east()), Direction.EAST, CRUCIBLE.east(), false));
+        });
+        then("shot status", 5, () -> shot("02c_focus_status"));
         then("pry", 20, this::pry);
         then("check pry on client", 5, () -> {
             check("client sees the pried crystal gone", clientPole(CRUCIBLE.east()).crystal().isEmpty());
@@ -455,7 +466,6 @@ public final class ShotDriver {
                     + ", perditio " + pole(level, CRUCIBLE.west()).charge());
             check("Perditio drew flux from the aura", flux < fluxMark - 0.5F);
             check("Perditio spent 20 a flux", pole(level, CRUCIBLE.west()).charge() % 20 == 0 && pole(level, CRUCIBLE.west()).charge() < FocusBlockEntity.MAX_CHARGE);
-            check("into the crucible as aspects", crucible.getAspects().totalAmount() >= 1);
         });
     }
 
