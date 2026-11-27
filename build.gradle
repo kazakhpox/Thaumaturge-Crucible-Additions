@@ -44,12 +44,20 @@ neoForge {
         minecraftVersion = project.parchment_minecraft_version
     }
 
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+
     runs {
         client {
             client()
+            loadedMods = [neoForge.mods.named(mod_id).get()]
         }
         server {
             server()
+            loadedMods = [neoForge.mods.named(mod_id).get()]
             gameDirectory = project.file('run-server')
             programArgument '--nogui'
         }
@@ -58,11 +66,6 @@ neoForge {
         }
     }
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
 }
 neoForge.addModdingDependenciesTo(sourceSets.stubs)
 neoForge.addModdingDependenciesTo(sourceSets.devtools)
@@ -110,22 +113,19 @@ tasks.named('jar', Jar) {
     }
 }
 
-// Dev only, never in the jar. "./gradlew runCheck" starts a server that builds a crucible with poles and checks every effect;
-// "./gradlew runShots" starts a client that does the same in view of the camera and takes screenshots.
+// Dev only, never in the jar: "./gradlew runShots" starts a client that builds a crucible with poles in a flat world, checks every
+// effect through the real crucible and wand code and takes screenshots. It drives Thaumaturge's own classes, so it exists only
+// when libs/thaumaturge.jar is there; runClient and runServer never load it.
 configurations {
     devtoolsRuntimeOnly.extendsFrom runtimeOnly
 }
-neoForge.mods.register('crucibleadditions_devtools') { sourceSet(sourceSets.devtools) }
-neoForge.runs.register('check') {
-    server()
-    sourceSet = sourceSets.devtools
-    gameDirectory = project.file('run-server')
-    systemProperty 'crucibleadditions.check', 'true'
-    programArgument '--nogui'
-}
-neoForge.runs.register('shots') {
-    client()
-    sourceSet = sourceSets.devtools
-    gameDirectory = project.file('run-shots')
-    systemProperty 'crucibleadditions.shots', project.file('shots').absolutePath
+if (file('libs/thaumaturge.jar').exists()) {
+    var devtools = neoForge.mods.register('crucibleadditions_devtools') { sourceSet(sourceSets.devtools) }
+    neoForge.runs.register('shots') {
+        client()
+        sourceSet = sourceSets.devtools
+        loadedMods = [neoForge.mods.named(mod_id).get(), devtools.get()]
+        gameDirectory = project.file('run-shots')
+        systemProperty 'crucibleadditions.shots', project.file('shots').absolutePath
+    }
 }
