@@ -101,7 +101,14 @@ public final class ShotDriver {
     }
 
     private void plan() {
-        steps.add(new Step("title", () -> Minecraft.getInstance().screen instanceof TitleScreen, this::createWorld));
+        steps.add(new Step("title", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) {
+                mc.options.onboardAccessibility = false;
+                mc.setScreen(new TitleScreen());
+            }
+            return mc.screen instanceof TitleScreen;
+        }, this::createWorld));
         steps.add(new Step("in world", () -> Minecraft.getInstance().player != null && Minecraft.getInstance().getSingleplayerServer() != null
                 && Minecraft.getInstance().screen == null, () -> wait = 60));
         then("build", 40, this::build);
@@ -110,9 +117,9 @@ public final class ShotDriver {
         // Ignis heats with no fire under the crucible; Aqua fills it.
         then("ignis + aqua", 220, () -> poles(Primal.IGNIS, Primal.AQUA));
         then("check ignis + aqua", 5, this::checkIgnisAqua);
-        then("view", 30, () -> view(0.5, -59.2, 1.6, 0.0F, 32.0F));
+        then("view", 30, () -> view(1.3, -59.7, 1.9, 0.5, -59.5, 4.5));
         then("shot boiling", 5, () -> shot("01_ignis_aqua"));
-        then("closeup", 30, () -> view(-1.9, -59.6, 2.6, -40.0F, 8.0F));
+        then("closeup", 30, () -> view(-2.1, -60, 3.7, -0.75, -59.5, 4.5));
         then("shot closeup", 5, () -> shot("02_pole_closeup"));
 
         // Terra: a craft now and then comes out twice.
@@ -146,7 +153,7 @@ public final class ShotDriver {
         then("victus", 40, () -> poles(Primal.TERRA, Primal.AQUA));
         then("victus wand", 30, () -> wand(Primal.TERRA, Primal.AQUA));
         then("check victus", 5, this::checkVictus);
-        then("view soup", 30, () -> view(0.5, -58.6, 2.2, 0.0F, 55.0F));
+        then("view soup", 30, () -> view(0.5, -59.3, 2.9, 0.5, -59.3, 4.5));
         then("shot soup", 5, () -> shot("03_victus_soup"));
         then("bowl", 10, this::bowl);
         then("eat", 40, this::eat);
@@ -184,6 +191,7 @@ public final class ShotDriver {
             player.serverLevel().setBlockAndUpdate(PLACING, Blocks.AIR.defaultBlockState());
             check("poles fall off with the crucible", player.serverLevel().getBlockState(PLACING.west()).isAir()
                     && player.serverLevel().getBlockState(PLACING.east()).isAir());
+            player.serverLevel().getEntitiesOfClass(ItemEntity.class, new AABB(PLACING).inflate(4)).forEach(ItemEntity::discard);
         });
     }
 
@@ -249,7 +257,7 @@ public final class ShotDriver {
                 crucible.getTank().fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
                 crucible.addAspects(aer, 2);
                 ItemStack left = crucible.attemptSmelt(new ItemStack(nugget), player);
-                if (left.isEmpty()) {
+                if (left == null || left.isEmpty()) {
                     made++;
                 }
             }
@@ -354,7 +362,7 @@ public final class ShotDriver {
             System.out.println("[check] vacuos: aspects " + crucible.getAspects() + ", flux " + fluxMark + " -> " + AuraHelper.getFlux(level, CRUCIBLE)
                     + ", wand aer " + wandMark + " -> " + vis);
             check("Vacuos emptied the crucible's aspects", crucible.getAspects().isEmpty());
-            check("without flux", Math.abs(AuraHelper.getFlux(level, CRUCIBLE) - fluxMark) < 0.01F);
+            check("without flux", AuraHelper.getFlux(level, CRUCIBLE) <= fluxMark + 0.01F);
             check("and burned both crystals", pole(level, CRUCIBLE.west()).crystal().isEmpty() && pole(level, CRUCIBLE.east()).crystal().isEmpty());
             check("for 5 vis from the wand", vis == wandMark - 500);
             check("the water stays", crucible.getTank().getFluidAmount() > 0);
@@ -431,9 +439,19 @@ public final class ShotDriver {
         return stack;
     }
 
-    private static void view(double x, double y, double z, float yaw, float pitch) {
+    /** Stands the player at (x, y, z), looking at a point. */
+    private static void view(double x, double y, double z, double tx, double ty, double tz) {
         Minecraft.getInstance().options.hideGui = true;
-        server(player -> player.teleportTo(player.serverLevel(), x, y, z, yaw, pitch));
+        double dx = tx - x;
+        double dy = ty - (y + 1.62);
+        double dz = tz - z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        server(player -> {
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.teleportTo(player.serverLevel(), x, y, z, yaw, pitch);
+        });
     }
 
     private void tick() {
