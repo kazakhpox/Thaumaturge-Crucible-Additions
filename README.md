@@ -8,7 +8,7 @@ An addon for [Thaumaturge](https://www.curseforge.com/minecraft/mc-mods/thaumatu
 
 - Hang a pole on a side wall of a crucible. A crucible takes one red pole and one blue pole, and they must face each other across it. If you break the crucible, the poles fall off.
 - Each pole holds one vis crystal of a primal aspect: Aer, Ordo, Ignis, Terra, Aqua or Perditio. Right-click the pole with the crystal to put it in. The bar beside the socket shows how much charge is left.
-- You can take a full crystal back out with an empty hand. As soon as its charge starts to drop, the crystal fuses with the pole and cannot be taken out again. It crumbles when the charge runs out, and breaking the pole destroys it too.
+- You can take a full crystal back out with an empty hand. As soon as its charge starts to drop, the crystal fuses with the pole. It crumbles when the charge runs out. Right-clicking the pole with a wand pries out any crystal: a full one comes back whole, but one that has been used breaks. Breaking the pole destroys a used crystal too.
 - The crystals only work while a player is within 24 blocks, and only when both poles are on the crucible.
 
 ![The red pole: an Ignis crystal in a brass socket, with its charge bar](docs/pole.png)
@@ -19,12 +19,12 @@ A full crystal holds 1000 charge.
 
 | Crystal | Effect | Cost |
 |---|---|---|
-| Ignis | Heats the crucible to boiling with no fire under it | 1 per second (about 16 minutes) |
-| Aqua | Keeps the crucible full of water | 1 per 20 mB (20 buckets) |
-| Aer | Blows away liquid flux instead of spilling it on the ground. The flux goes into the air instead, and Ordo can then hold back half of it | 10 per puddle |
+| Ignis | Heats the crucible to boiling with no fire under it | Free |
+| Aqua | Keeps the crucible full of water | 1 per 5 mB (5 buckets) |
+| Aer | Blows away liquid flux instead of spilling it on the ground. The flux goes into the air instead, and Ordo can then hold back half of it | 20 per puddle |
 | Ordo | Halves the flux the crucible lets into the aura | 4 per point of flux held back |
 | Terra | Gives each craft a 10% chance to come out twice | 15 per craft |
-| Perditio | Every 5 seconds, draws 1 flux from the aura back into the water as Vitium. Where the aura is thick with flux, it can bring up a random aspect instead | 5 per flux |
+| Perditio | Every 10 seconds, draws 1 flux from the aura back into the water as Vitium. Where the aura is thick with flux, it can bring up a random aspect instead | 20 per flux (50 flux per crystal) |
 
 ## Second-order effects
 

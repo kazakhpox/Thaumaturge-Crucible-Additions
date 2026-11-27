@@ -121,6 +121,11 @@ public final class ShotDriver {
         then("shot boiling", 5, () -> shot("01_ignis_aqua"));
         then("closeup", 30, () -> view(-2.1, -60, 3.7, -0.75, -59.5, 4.5));
         then("shot closeup", 5, () -> shot("02_pole_closeup"));
+        then("pry", 20, this::pry);
+        then("check pry on client", 5, () -> {
+            check("client sees the pried crystal gone", clientPole(CRUCIBLE.east()).crystal().isEmpty());
+            check("client still sees the full one", clientPole(CRUCIBLE.west()).primal() == Primal.IGNIS);
+        });
 
         // Terra: a craft now and then comes out twice.
         then("terra", 30, () -> poles(Primal.TERRA, Primal.IGNIS));
@@ -141,13 +146,15 @@ public final class ShotDriver {
                 fluxMark = AuraHelper.getFlux(level, CRUCIBLE);
             });
         });
-        then("perditio wait", 240, () -> { });
+        then("perditio wait", 260, () -> { });
         then("check perditio", 5, this::checkPerditio);
 
         // Vacuos: the wand burns Aer and Perditio and unmakes the crucible's aspects without flux.
         then("vacuos", 30, () -> poles(Primal.AER, Primal.PERDITIO));
         then("vacuos wand", 30, () -> wand(Primal.AER, Primal.PERDITIO));
-        then("check vacuos", 5, this::checkVacuos);
+        then("check vacuos", 20, this::checkVacuos);
+        then("check vacuos on client", 5, () -> check("client sees both crystals gone after Vacuos",
+                clientPole(CRUCIBLE.west()).crystal().isEmpty() && clientPole(CRUCIBLE.east()).crystal().isEmpty()));
 
         // Victus: Terra and Aqua make soup; a bowl takes a serving.
         then("victus", 40, () -> poles(Primal.TERRA, Primal.AQUA));
@@ -157,6 +164,10 @@ public final class ShotDriver {
         then("shot soup", 5, () -> shot("03_victus_soup"));
         then("bowl", 10, this::bowl);
         then("eat", 40, this::eat);
+        then("last bowls", 20, this::lastBowls);
+        then("check soup on client", 5, () -> check("client sees the soup gone", clientPole(CRUCIBLE.west()).soup() == 0));
+        then("view empty", 30, () -> view(0.5, -59.3, 2.9, 0.5, -59.3, 4.5));
+        then("shot empty", 5, () -> shot("04_soup_gone"));
 
         then("done", 20, () -> {
             System.out.println("[check] " + (failures == 0 ? "ALL PASSED" : failures + " FAILED"));
@@ -236,12 +247,15 @@ public final class ShotDriver {
             System.out.println("[check] tank " + crucible.getTank().getFluidAmount() + " heat " + crucible.getHeat()
                     + " ignis " + red.charge() + " aqua " + blue.charge());
             check("Aqua filled the crucible", crucible.getTank().getFluidAmount() == crucible.getTank().getCapacity());
-            check("Aqua spent 50 charge on a bucket", blue.charge() == PoleBlockEntity.MAX_CHARGE - 50);
+            check("Aqua spent 200 charge on a bucket", blue.charge() == PoleBlockEntity.MAX_CHARGE - 200);
             check("Ignis brought it to the boil with no fire", crucible.getHeat() > 150);
-            check("Ignis spent about a charge a second", red.charge() < PoleBlockEntity.MAX_CHARGE && red.charge() > PoleBlockEntity.MAX_CHARGE - 15);
+            check("Ignis spent no charge", red.charge() == PoleBlockEntity.MAX_CHARGE);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            level.getBlockState(CRUCIBLE.east()).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(CRUCIBLE.east()), Direction.UP, CRUCIBLE.east(), false));
+            check("a spent crystal stays in its pole", blue.primal() == Primal.AQUA && player.getMainHandItem().isEmpty());
             level.getBlockState(CRUCIBLE.west()).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(CRUCIBLE.west()), Direction.UP, CRUCIBLE.west(), false));
-            check("a spent crystal stays in its pole", red.primal() == Primal.IGNIS && player.getMainHandItem().isEmpty());
+            check("a full crystal comes out by hand", red.crystal().isEmpty() && Primal.of(player.getMainHandItem()) == Primal.IGNIS);
+            insert(player, CRUCIBLE.west(), Primal.IGNIS);
         });
     }
 
@@ -327,8 +341,9 @@ public final class ShotDriver {
             float flux = AuraHelper.getFlux(level, CRUCIBLE);
             System.out.println("[check] perditio: flux " + fluxMark + " -> " + flux + ", crucible " + crucible.getAspects()
                     + ", perditio " + pole(level, CRUCIBLE.west()).charge());
-            check("Perditio drew flux from the aura", flux < fluxMark - 1.5F);
-            check("into the crucible as aspects", crucible.getAspects().totalAmount() >= 2);
+            check("Perditio drew flux from the aura", flux < fluxMark - 0.5F);
+            check("Perditio spent 20 a flux", pole(level, CRUCIBLE.west()).charge() % 20 == 0 && pole(level, CRUCIBLE.west()).charge() < PoleBlockEntity.MAX_CHARGE);
+            check("into the crucible as aspects", crucible.getAspects().totalAmount() >= 1);
         });
     }
 
@@ -396,6 +411,42 @@ public final class ShotDriver {
             check("no water poured on the soup", crucible(level).orElseThrow().getTank().isEmpty());
             player.setGameMode(GameType.CREATIVE);
         });
+    }
+
+    /** A wand on the blue pole, whose Aqua crystal has been drawn on: it comes out, and breaks. */
+    private void pry() {
+        server(player -> {
+            ServerLevel level = player.serverLevel();
+            ItemStack wand = ItemWand.create(TTItems.WAND.get(), TTWandParts.CAP_IRON.get(), TTWandParts.ROD_WOOD.get(), false);
+            player.setItemInHand(InteractionHand.MAIN_HAND, wand);
+            player.gameMode.useItemOn(player, level, wand, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(CRUCIBLE.east()), Direction.EAST, CRUCIBLE.east(), false));
+            boolean inInventory = false;
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                inInventory |= Primal.of(player.getInventory().getItem(i)) == Primal.AQUA;
+            }
+            check("a wand pries out a spent crystal", pole(level, CRUCIBLE.east()).crystal().isEmpty());
+            check("and it breaks", !inInventory);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        });
+    }
+
+    private void lastBowls() {
+        server(player -> {
+            ServerLevel level = player.serverLevel();
+            player.setGameMode(GameType.SURVIVAL);
+            for (int i = 0; i < 7; i++) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOWL));
+                player.gameMode.useItemOn(player, level, player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(CRUCIBLE).add(0, 0.5, 0), Direction.UP, CRUCIBLE, false));
+            }
+            check("the soup runs out after 8 bowls", pole(level, CRUCIBLE.west()).soup() == 0);
+            player.setGameMode(GameType.CREATIVE);
+        });
+    }
+
+    private static PoleBlockEntity clientPole(BlockPos pos) {
+        return (PoleBlockEntity) Minecraft.getInstance().level.getBlockEntity(pos);
     }
 
     private void eat() {

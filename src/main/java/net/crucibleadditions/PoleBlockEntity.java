@@ -129,13 +129,12 @@ public final class PoleBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        // Always written, even at zero: the client ignores an empty update tag, so an emptied pole would keep showing its crystal.
         if (!crystal.isEmpty()) {
             tag.put("crystal", crystal.save(registries));
-            tag.putInt("charge", charge);
         }
-        if (soup > 0) {
-            tag.putInt("soup", soup);
-        }
+        tag.putInt("charge", crystal.isEmpty() ? 0 : charge);
+        tag.putInt("soup", soup);
     }
 
     @Override

@@ -29,24 +29,23 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
  * What each primal crystal does for its crucible, by itself, while a player is near. Each effect spends the crystal's charge
  * ({@link PoleBlockEntity#MAX_CHARGE} for a full one):
  * <ul>
- * <li>Ignis heats the crucible with no fire under it: 1 charge a second (about 16 minutes).</li>
- * <li>Aqua keeps it full of water: 1 charge per 20 mB (20 buckets).</li>
- * <li>Aer blows liquid flux away instead of letting it spill on the ground: 10 charge a puddle.</li>
+ * <li>Ignis heats the crucible with no fire under it, for free: it is no more than a fire would do.</li>
+ * <li>Aqua keeps it full of water: 1 charge per 5 mB (5 buckets).</li>
+ * <li>Aer blows liquid flux away instead of letting it spill on the ground: 20 charge a puddle.</li>
  * <li>Ordo halves the flux the crucible lets into the aura: 4 charge per flux kept back (at least 1).</li>
  * <li>Terra gives each craft a 10% chance to come out twice: 15 charge a craft.</li>
  * <li>Perditio draws flux from the aura back into the water as Vitium, and, where the aura is thick with flux, now and then
- * as a random aspect: 5 charge per flux, once every 5 seconds.</li>
+ * as a random aspect: 1 flux every 10 seconds, 20 charge each.</li>
  * </ul>
  */
 public final class Effects {
-    public static final int IGNIS_PER_SECOND = 1;
-    public static final int AQUA_MB_PER_CHARGE = 20;
-    public static final int AER_PER_SPILL = 10;
+    public static final int AQUA_MB_PER_CHARGE = 5;
+    public static final int AER_PER_SPILL = 20;
     public static final int ORDO_PER_FLUX = 4;
     public static final int TERRA_PER_CRAFT = 15;
     public static final float TERRA_CHANCE = 0.10F;
-    public static final int PERDITIO_INTERVAL = 100;
-    public static final int PERDITIO_PER_FLUX = 5;
+    public static final int PERDITIO_INTERVAL = 200;
+    public static final int PERDITIO_PER_FLUX = 20;
     public static final float PERDITIO_THICK_FLUX = 0.25F;
     public static final float PERDITIO_RANDOM_CHANCE = 0.3F;
 
@@ -71,9 +70,6 @@ public final class Effects {
         Circuit circuit = active(crucible);
         if (circuit == null || !circuit.has(Primal.IGNIS)) {
             return false;
-        }
-        if (circuit.level().getGameTime() % 20 == 0) {
-            circuit.spend(Primal.IGNIS, IGNIS_PER_SECOND);
         }
         if (circuit.level() instanceof ServerLevel server && server.random.nextInt(40) == 0) {
             BlockPos pos = circuit.pos();

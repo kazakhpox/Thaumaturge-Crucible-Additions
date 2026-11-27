@@ -134,7 +134,16 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof PoleBlockEntity pole) || !pole.crystal().isEmpty()) {
+        if (!(level.getBlockEntity(pos) instanceof PoleBlockEntity pole)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (stack.is(Invocations.WANDS) && !pole.crystal().isEmpty()) {
+            if (!level.isClientSide) {
+                pryOut(pole, player);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!pole.crystal().isEmpty()) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (Primal.of(stack) == null) {
@@ -146,6 +155,21 @@ public final class PoleBlock extends HorizontalDirectionalBlock implements Entit
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_PLACE, SoundSource.BLOCKS, 1.0F, 1.2F);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** A wand pries out any crystal: a full one comes back whole, one already drawn on breaks as it comes out. */
+    private static void pryOut(PoleBlockEntity pole, Player player) {
+        Primal primal = pole.primal();
+        if (pole.locked()) {
+            pole.shatter();
+            player.displayClientMessage(Component.translatable("message.crucibleadditions.pried_broken", primal.title()), true);
+        } else {
+            ItemStack crystal = pole.take();
+            if (!player.getInventory().add(crystal)) {
+                player.drop(crystal, false);
+            }
+            pole.getLevel().playSound(null, pole.getBlockPos(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
     }
 
     /** Empty hand: takes the crystal back while it is still full; otherwise says what the pole holds. */

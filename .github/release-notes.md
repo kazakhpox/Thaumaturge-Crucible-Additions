@@ -9,6 +9,8 @@ Red and blue poles for Thaumaturge's crucible. Hang them on opposite walls and p
 - Terra gives each craft a 10% chance to come out twice.
 - Perditio draws flux from the aura back into the crucible.
 
+A crystal that has started to drain is fused to its pole; a wand pries it out, but it breaks.
+
 A wand on the crucible burns a matching pair at once: Vacuos (Aer + Perditio) empties the crucible without flux, Victus (Terra + Aqua) turns its water into a healing soup.
 
 Research: Crucible Poles, in the Alchemy chapter after Basic Alchemy.
