@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="crucibleadditions_devtools"
+version="0.0.0"
+displayName="Crucible Additions dev tools"
+description='''Builds a crucible with poles in a test world, checks every crystal effect and takes screenshots.'''

@@ -1,0 +1,21 @@
+{
+  "block.crucibleadditions.red_pole": "Red Crucible Pole",
+  "block.crucibleadditions.blue_pole": "Blue Crucible Pole",
+  "item.crucibleadditions.victus_soup": "Victus Soup",
+  "message.crucibleadditions.needs_crucible": "A pole hangs on a side wall of a crucible",
+  "message.crucibleadditions.has_red": "This crucible already has a red pole",
+  "message.crucibleadditions.has_blue": "This crucible already has a blue pole",
+  "message.crucibleadditions.opposite": "The poles go on opposite walls of the crucible",
+  "message.crucibleadditions.empty": "The socket is empty: put in a primal vis crystal",
+  "message.crucibleadditions.locked": "The %s crystal has fused with the pole: %s%% charge left",
+  "message.crucibleadditions.full": "%s crystal, %s%% charge: an empty hand takes it out",
+  "message.crucibleadditions.soup_inside": "The crucible is full of soup: ladle it out with bowls",
+  "message.crucibleadditions.wand_vis": "The wand needs %s %s vis",
+  "message.crucibleadditions.vacuos.nothing": "There is nothing in the crucible to unmake",
+  "message.crucibleadditions.vacuos.done": "Vacuos: the crucible is empty, and the aura is clean",
+  "message.crucibleadditions.victus.nothing": "Victus needs water in the crucible",
+  "message.crucibleadditions.victus.done": "Victus: the crucible is full of soup",
+  "research.crucibleadditions.crucible_poles.title": "Crucible Poles",
+  "research.crucibleadditions.crucible_poles.stage_0": "A vis crystal is essentia made solid: a little of an aspect, locked in a lattice that gives it up only slowly. Held against the crucible it would leak into the water like heat from a coal... if only something held it there.<BR>A lodestone has two ends that pull at each other across a gap. If I hung two such ends on the crucible, one on either side, perhaps the crystals between them would pour their aspect into the brew instead of into the air.",
+  "research.crucibleadditions.crucible_poles.stage_1": "The poles work! A red pole and a blue one, hung on opposite walls of the crucible, each hold one primal vis crystal, and the crystal spends itself on the crucible as a battery spends its charge. They only stir while someone is near to mind them.<BR><BR>Ignis heats the crucible with no fire beneath it. Aqua keeps it full of water. Aer blows away the liquid flux that would otherwise spill on the ground when I empty it, into the air. Ordo holds back half of the flux it lets into the aura. Terra now and then gives me a craft twice over. Perditio slowly drinks the flux from the aura back into the water as Vitium; where the aura is thick with flux, it brings up stranger aspects too.<BR><BR>A crystal I have not yet drawn on comes out of its socket with an empty hand. Once its charge starts to fall, it has fused to the pole for good, and at the end it crumbles to dust.<BR><BR>Two crystals that make up a compound aspect between them can be spent all at once, if I bend them to my will with a wand. It burns both crystals whatever charge they hold, and 5 vis of each primal from the wand. Vacuos (Aer and Perditio) unmakes everything dissolved in the crucible, with not a breath of flux. Victus (Terra and Aqua) turns the water into a hearty soup, a bowl for every eighth of a bucket: it heals whoever eats it."
+}

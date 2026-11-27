@@ -1,0 +1,131 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = "${mod_version}+${minecraft_version}"
+group = mod_group_id
+
+base {
+    archivesName = "${mod_id}-neoforge"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter { includeGroup('maven.modrinth') }
+    }
+}
+
+// Thaumaturge is All Rights Reserved and on no public maven, so the mod compiles against src/stubs: bare signatures of the
+// few Thaumaturge classes it calls, with no code. They are compile only, never in the jar; at run time the real classes are there.
+sourceSets {
+    stubs {}
+    devtools {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            gameDirectory = project.file('run-server')
+            programArgument '--nogui'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.stubs)
+neoForge.addModdingDependenciesTo(sourceSets.devtools)
+
+dependencies {
+    compileOnly sourceSets.stubs.output
+    runtimeOnly "maven.modrinth:curios:${curios_version}"
+    runtimeOnly "maven.modrinth:lithostitched:1.8.0-neoforge-21.1"
+    if (file('libs/thaumaturge.jar').exists()) {
+        runtimeOnly files('libs/thaumaturge.jar')
+        // The dev tools drive the real crucible and wand, so they compile against the jar itself (they are never built in CI).
+        devtoolsCompileOnly files('libs/thaumaturge.jar')
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version        : minecraft_version,
+            minecraft_version_range  : minecraft_version_range,
+            neo_version              : neo_version,
+            loader_version_range     : loader_version_range,
+            mod_id                   : mod_id,
+            mod_name                 : mod_name,
+            mod_license              : mod_license,
+            mod_version              : mod_version,
+            mod_authors              : mod_authors,
+            mod_description          : mod_description,
+            thaumaturge_version_range: thaumaturge_version_range,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.named('jar', Jar) {
+    from('LICENSE') {
+        rename { "LICENSE_${mod_id}" }
+    }
+}
+
+// Dev only, never in the jar. "./gradlew runCheck" starts a server that builds a crucible with poles and checks every effect;
+// "./gradlew runShots" starts a client that does the same in view of the camera and takes screenshots.
+configurations {
+    devtoolsRuntimeOnly.extendsFrom runtimeOnly
+}
+neoForge.mods.register('crucibleadditions_devtools') { sourceSet(sourceSets.devtools) }
+neoForge.runs.register('check') {
+    server()
+    sourceSet = sourceSets.devtools
+    gameDirectory = project.file('run-server')
+    systemProperty 'crucibleadditions.check', 'true'
+    programArgument '--nogui'
+}
+neoForge.runs.register('shots') {
+    client()
+    sourceSet = sourceSets.devtools
+    gameDirectory = project.file('run-shots')
+    systemProperty 'crucibleadditions.shots', project.file('shots').absolutePath
+}

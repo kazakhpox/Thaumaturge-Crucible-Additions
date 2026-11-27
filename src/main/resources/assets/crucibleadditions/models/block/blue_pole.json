@@ -1,0 +1,7 @@
+{
+  "parent": "crucibleadditions:block/pole",
+  "textures": {
+    "particle": "crucibleadditions:block/blue_pole",
+    "pole": "crucibleadditions:block/blue_pole"
+  }
+}
